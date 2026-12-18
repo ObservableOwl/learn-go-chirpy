@@ -9,6 +9,7 @@ func main() {
 
 	// Create http.ServeMux to route requests
 	mux := http.NewServeMux()
+	mux.Handle("/", http.FileServer(http.Dir("./web/static")))
 
 	// Create http.Server struct
 	server := &http.Server{
