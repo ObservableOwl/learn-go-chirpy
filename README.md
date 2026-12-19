@@ -10,3 +10,7 @@ Repo to learn Boot.dev http server course
 ```
 go build -o out && ./out
 ```
+.. Or alternatively, in one step:
+```
+go run .
+```
