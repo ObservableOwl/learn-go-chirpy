@@ -28,7 +28,6 @@ func (cfg *apiConfig) reset(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("Hits reset\n"))
 }
 
-
 func main() {
 	cfg := &apiConfig{}
 
@@ -42,30 +41,30 @@ func main() {
 	mux.Handle("/app/", cfg.middlewareLog(appFiles))
 
 	assetFiles := http.StripPrefix(
-		"/assets",
+		"/app/assets",
 		http.FileServer(http.Dir("./assets/")),
 	)
-	mux.Handle("/assets/", cfg.middlewareLog(assetFiles))
+	mux.Handle("/app/assets/", cfg.middlewareLog(assetFiles))
 
 	// GET Readiness handler func
 	readinessHandler := func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte("OK\n"))
+		_, _ = w.Write([]byte("OK\n"))
 	}
-	mux.HandleFunc("/healthz", readinessHandler)
+	mux.HandleFunc("GET /api/healthz", readinessHandler)
 
 	// GET Metrics handler func
 	metricsHandler := func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 		body := fmt.Sprintf("Hits: %d", cfg.fileserverHits.Load())
-		w.Write([]byte(body))
+		_, _ = w.Write([]byte(body))
 	}
-	mux.HandleFunc("/metrics", metricsHandler)
+	mux.HandleFunc("GET /api/metrics", metricsHandler)
 
-	// Readiness reset
-	mux.HandleFunc("/reset", cfg.reset)
+	// Metrics reset
+	mux.HandleFunc("POST /api/reset", cfg.reset)
 
 	
 	// Create http.Server struct
