@@ -41,10 +41,10 @@ func main() {
 	mux.Handle("/app/", cfg.middlewareLog(appFiles))
 
 	assetFiles := http.StripPrefix(
-		"/app/assets",
+		"/assets",
 		http.FileServer(http.Dir("./assets/")),
 	)
-	mux.Handle("/app/assets/", cfg.middlewareLog(assetFiles))
+	mux.Handle("/assets/", cfg.middlewareLog(assetFiles))
 
 	// GET Readiness handler func
 	readinessHandler := func(w http.ResponseWriter, req *http.Request) {
@@ -52,19 +52,26 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("OK\n"))
 	}
-	mux.HandleFunc("GET /api/healthz", readinessHandler)
+	mux.HandleFunc("GET /healthz", readinessHandler)
 
 	// GET Metrics handler func
 	metricsHandler := func(w http.ResponseWriter, req *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
-		body := fmt.Sprintf("Hits: %d", cfg.fileserverHits.Load())
+		// Should move from sprintf to html template file, but task instructed to use this method
+		body := fmt.Sprintf(`
+<html>
+  <body>
+    <h1>Welcome, Chirpy Admin</h1>
+    <p>Chirpy has been visited %d times!</p>
+  </body>
+</html>`, cfg.fileserverHits.Load())
 		_, _ = w.Write([]byte(body))
 	}
-	mux.HandleFunc("GET /api/metrics", metricsHandler)
+	mux.HandleFunc("GET /admin/metrics", metricsHandler)
 
 	// Metrics reset
-	mux.HandleFunc("POST /api/reset", cfg.reset)
+	mux.HandleFunc("POST /admin/reset", cfg.reset)
 
 	
 	// Create http.Server struct
