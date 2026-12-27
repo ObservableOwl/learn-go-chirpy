@@ -1,7 +1,8 @@
 package main
 
 import (
-	"fmt"
+	"bytes"
+	"html/template"
 	"log"
 	"net/http"
 	"sync/atomic"
@@ -53,25 +54,40 @@ func main() {
 		_, _ = w.Write([]byte("OK\n"))
 	}
 	mux.HandleFunc("GET /healthz", readinessHandler)
+	
+	// template, fail if cannot template
+	metricsTmpl := template.Must(template.ParseFiles("templates/metrics.html.tmpl"))
 
 	// GET Metrics handler func
 	metricsHandler := func(w http.ResponseWriter, req *http.Request) {
+		data := struct {
+			Hits int32
+		}{
+			Hits: cfg.fileserverHits.Load(),
+		}
+
+		// Render into a buffer first, so errors can still return a 500
+		var buf bytes.Buffer
+		if err := metricsTmpl.Execute(&buf, data); err != nil {
+			log.Printf("rendering metrics :%v", err)
+			http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+			return
+		}
+
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
-		// Should move from sprintf to html template file, but task instructed to use this method
-		body := fmt.Sprintf(`
-<html>
-  <body>
-    <h1>Welcome, Chirpy Admin</h1>
-    <p>Chirpy has been visited %d times!</p>
-  </body>
-</html>`, cfg.fileserverHits.Load())
-		_, _ = w.Write([]byte(body))
+		_, _ = w.Write(buf.Bytes())
 	}
 	mux.HandleFunc("GET /admin/metrics", metricsHandler)
 
 	// Metrics reset
 	mux.HandleFunc("POST /admin/reset", cfg.reset)
+
+	// # POST validate chirps handler function
+	// validateChirpsHandler := func(w http.ResponseWriter, req *http.Request) {
+		
+	// }
+	// mux.HandleFunc("GET /api/validate_chirp", validateChirpsHandler)
 
 	
 	// Create http.Server struct
