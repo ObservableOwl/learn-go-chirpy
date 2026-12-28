@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"html/template"
+	"encoding/json"
 	"log"
 	"net/http"
 	"sync/atomic"
@@ -12,6 +13,48 @@ import (
 // cfg.fileserverHits 0    # atomic.Int32
 type apiConfig struct {
 	fileserverHits atomic.Int32
+}
+
+func respondWithError(w http.ResponseWriter, code int, msg string) {
+	type errorResponse struct {
+		Error string `json:"error"`
+	}
+	respondWithJSON(w, code, errorResponse{Error: msg})
+}
+
+func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
+	data, err := json.Marshal(payload)
+	if err !=nil {
+		log.Printf("Error marshalling JSON: %s", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	w.Write(data)
+}
+
+func validateChirpsHandler(w http.ResponseWriter, r *http.Request) {
+	type parameters struct {
+		Body string `json:"body"`
+	}
+	type response struct {
+		Valid bool `json:"valid"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	params := parameters{}
+	err := decoder.Decode(&params)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Something went wrong")
+	}
+
+	if len(params.Body) > 140 {
+		respondWithError(w, http.StatusBadRequest, "Chirp is too long")
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, response{Valid: true})
 }
 
 func (cfg *apiConfig) middlewareLog(next http.Handler) http.Handler {
@@ -83,11 +126,8 @@ func main() {
 	// Metrics reset
 	mux.HandleFunc("POST /admin/reset", cfg.reset)
 
-	// # POST validate chirps handler function
-	// validateChirpsHandler := func(w http.ResponseWriter, req *http.Request) {
-		
-	// }
-	// mux.HandleFunc("GET /api/validate_chirp", validateChirpsHandler)
+	// # POST validate chirps handler function		
+	mux.HandleFunc("POST /api/validate_chirp", validateChirpsHandler)
 
 	
 	// Create http.Server struct
